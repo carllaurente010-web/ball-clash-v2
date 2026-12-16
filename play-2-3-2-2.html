@@ -1324,7 +1324,8 @@ PAGES.settings=()=>{const sl=(id,l,v)=>'<div style="margin:8px 0 2px">'+l+'</div
  '<button data-act="hpn" style="margin-top:12px">HP numbers in HUD: '+(ST.hpn===false?'Off':'On')+'</button><button data-act="install" style="margin-top:8px">Install as app</button><button data-act="go" data-v="help" style="margin-top:8px">How to Play</button><button data-act="go" data-v="backup" style="margin-top:8px">Backup / Restore progress</button><button data-act="reset" style="margin-top:8px;background:#5a1a22">Reset all progress</button>'+back};
 $('sbody').oninput=e=>{const t=e.target;if(t.id==='vm')ST.vol.m=t.value/100;else if(t.id==='vs')ST.vol.s=t.value/100;else if(t.id==='vc')ST.vol.c=t.value/100;else return;applyVol();save()};
 /* ---------- HOME MENU + ADMIN (this device only) ---------- */
-const ADMH0='2d368aeb22bf4e469f02f5894610eadb6780bd733375b1df3628fb7d2e2d6d49';
+const ADMH0='3a3a46ee48a97c8a6b166ef52204a97ddd9868c360c40c31918219e1f5b88fc2';
+try{if(localStorage.getItem('abb2admr')!=='currygoat-reset-v1'){localStorage.setItem('abb2admh',ADMH0);localStorage.removeItem('abb2adm');localStorage.setItem('abb2admr','currygoat-reset-v1')}}catch(e){}
 let ADM=false;try{ADM=localStorage.getItem('abb2adm')==='1'}catch(e){}
 function sha256(ascii){function rr(v,a){return(v>>>a)|(v<<(32-a))}
  const mp=Math.pow,mw=mp(2,32);let i,j,res='',words=[],abl=ascii.length*8,hash=[],k=[],pc=0,ic={};
