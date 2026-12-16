@@ -2761,6 +2761,26 @@ const nm=id=>LG.ts>1?LG.teams[id].name:F[id].name;
 const ks=id=>LG.ts>1?LG.teams[id].keys:[id];
 const pct=s=>(s.w+s.l)?s.w/(s.w+s.l):0;
 const canDraft=()=>LG&&LG.ts>1&&!LG.an;
+/* Persistent rivalry history and season storylines */
+const rivalKey=(a,b)=>[a,b].sort().join('::');
+function rivalry(a,b){LG.rv=LG.rv||{};return LG.rv[rivalKey(a,b)]||null}
+function rivalryLevel(r){return !r?'NONE':r.games>=8?'LEGENDARY':r.games>=5?'HEATED':r.games>=2?'RIVALRY':'BUILDING'}
+function leagueStory(msg,type){LG.story=LG.story||[];LG.story.unshift({s:LG.season,t:msg,k:type||'story'});LG.story=LG.story.slice(0,24);LG.log.unshift('STORYLINE: '+msg);LG.log=LG.log.slice(0,10)}
+function leagueRivalRecord(g,w,pf,pa){
+ LG.rv=LG.rv||{};LG.rev=LG.rev||{};LG.story=LG.story||[];
+ const key=rivalKey(g.a,g.b),r=LG.rv[key]||(LG.rv[key]={a:g.a,b:g.b,games:0,aw:0,bw:0,streak:0,last:null,history:[],legend:0});
+ r.games++;if(w===0)r.aw++;else r.bw++;r.streak=r.last===null?1:(r.last===w?r.streak+1:1);r.last=w;
+ r.history.unshift({s:LG.season,w:w===0?g.a:g.b,sa:pf,sb:pa});r.history=r.history.slice(0,12);
+ const lvl=rivalryLevel(r);if(lvl==='LEGENDARY'&&!r.legend){r.legend=1;leagueStory('LEGENDARY RIVALRY: '+nm(g.a)+' vs '+nm(g.b)+' is now historic','legend')}
+ else if(r.games===2)leagueStory(nm(g.a)+' and '+nm(g.b)+' became rivals after repeated matchups','rival');
+ const loser=w===0?g.b:g.a,winner=w===0?g.a:g.b;
+ if(LG.fav===loser){LG.rev[loser]={opp:winner,s:LG.season,done:false};leagueStory(nm(loser)+' wants revenge on '+nm(winner)+' in the next rematch','revenge')}
+ const rankA=standings().findIndex(x=>x.id===g.a),rankB=standings().findIndex(x=>x.id===g.b);
+ if((w===0?rankA>rankB:rankB>rankA)&&Math.abs(rankA-rankB)>=Math.max(2,Math.floor(LG.n*.2)))leagueStory('UPSET: '+nm(winner)+' stunned higher-ranked '+nm(loser),'upset');
+ const streak=LG.st[winner].s||0;if(streak===4||streak===6||streak===8)leagueStory(nm(winner)+' are riding a '+streak+'-game winning streak','streak');
+ if(LG.fav===winner&&LG.rev[LG.fav]&&LG.rev[LG.fav].opp===loser){LG.rev[LG.fav].done=true;leagueStory('REVENGE COMPLETE: '+nm(winner)+' defeated '+nm(loser),'revenge')}
+ return r
+}
 const nPool=()=>keys.filter(k=>k!=='titan');
 /* hero ratings */
 let OV=null;
@@ -2829,18 +2849,18 @@ function mkLeague(){const D=SU.fmt==='D3',AN=SU.fmt==='A3',ts=SU.fmt==='1'?1:3;l
  else if(AN){const by={};pool.forEach(k=>{const s=SERIES[k];if(s&&s!=='Original'&&s!=='Custom')(by[s]=by[s]||[]).push(k)});const els=shuf(Object.keys(by).filter(s=>by[s].length>=3));n=Math.min(n,els.length-els.length%2);
   els.slice(0,n).forEach((s,i)=>{const id='T'+(i+1);teams[id]={keys:shuf(by[s]).slice(0,3),name:s.toUpperCase()+' TEAM',series:s};ids.push(id)})}
  else{const nmz=shuf(NAMES);const bag=shuf(pool);for(let i=0;i<n;i++){const id='T'+(i+1);teams[id]={keys:D?[]:bag.splice(0,3),name:nmz[i%nmz.length].toUpperCase()};ids.push(id)}}
- LG={season:1,n:ids.length,ts,an:AN,draft:D,bo:SU.bo,legs:SU.legs,rmap:SU.rmap,teams:ts>1?teams:null,ids,fav:null,day:0,sched:[],st:{},hs:{},phase:'season',view:'main',champ:null,log:[],rk:[],dr:null,pk:{},offers:[]};
+ LG={season:1,rv:{},rev:{},story:[],n:ids.length,ts,an:AN,draft:D,bo:SU.bo,legs:SU.legs,rmap:SU.rmap,teams:ts>1?teams:null,ids,fav:null,day:0,sched:[],st:{},hs:{},phase:'season',view:'main',champ:null,log:[],rk:[],dr:null,pk:{},offers:[]};
  LG.ct={};LG.mo={};LG.leaving=[];LG.exp=[];LG.ob={};LG.co={};LG.cpool=[];LG.cap=(ts>1&&!AN)?SU.cap:0;resetRecords();ids.forEach(i=>LG.pk[i]=i);
  if(ts>1)Object.values(teams).forEach(t=>t.keys.forEach(k=>LG.ct[k]={y:1+Math.floor(Math.random()*3),s:salFor(k)}));
  if(LG.cap>0&&!D){let g=0;const over=()=>ids.filter(i=>payroll(i)>LG.cap);while(over().length&&g++<400){const o=over()[0],u=ids.filter(i=>payroll(i)<LG.cap*.8&&i!==o);if(!u.length)break;const U=u[Math.random()*u.length|0],ho=teams[o].keys.slice().sort((a,b)=>salOf(b)-salOf(a))[0],hu=teams[U].keys.slice().sort((a,b)=>salOf(a)-salOf(b))[0];const po=payroll(o)-salOf(ho)+salOf(hu),pu=payroll(U)-salOf(hu)+salOf(ho);if(po<payroll(o)&&pu<=LG.cap){teams[o].keys[teams[o].keys.indexOf(ho)]=hu;teams[U].keys[teams[U].keys.indexOf(hu)]=ho}}}
  if(ts>1&&!AN){ids.forEach(i=>LG.co[i]=genCoach());for(let q=0;q<7;q++)LG.cpool.push(genCoach())}
  if(D){LG.fav=ids[Math.random()*ids.length|0];startDraft('init')}else LG.sched=mkSched(ids,SU.legs);
  ST.lg=LG;save()}
-function resetSeason(){LG.season++;LG.day=0;LG.sched=mkSched(LG.ids,LG.legs);resetRecords();LG.ids.forEach(i=>LG.pk[i]=i);LG.phase='season';LG.view='main';LG.champ=null;LG.log=[];save()}
+function resetSeason(){LG.season++;LG.rv=LG.rv||{};LG.rev=LG.rev||{};LG.story=LG.story||[];LG.day=0;LG.sched=mkSched(LG.ids,LG.legs);resetRecords();LG.ids.forEach(i=>LG.pk[i]=i);LG.phase='season';LG.view='main';LG.champ=null;LG.log=[];save()}
 function standings(){return LG.ids.map(id=>Object.assign({id},LG.st[id])).sort((a,b)=>pct(b)-pct(a)||(b.pf-b.pa)-(a.pf-a.pa)||b.w-a.w)}
 function curDay(){while(LG.day<LG.sched.length&&LG.sched[LG.day].every(g=>g.done))LG.day++;return LG.day}
 function hsOf(k){return LG.hs[k]||(LG.hs[k]={g:0,w:0,l:0,dmg:0,ko:0})}
-function record(g,w,pf,pa,hl){g.done=true;g.w=w===0?g.a:g.b;g.sa=pf;g.sb=pa;
+function record(g,w,pf,pa,hl){if(g.done)return;g.done=true;g.w=w===0?g.a:g.b;g.sa=pf;g.sb=pa;const rv=leagueRivalRecord(g,w,pf,pa);if(LG.fav===g.w&&rv.games>=2){ST.coins+=5;LG.log.unshift('RIVALRY VICTORY BONUS: +5 coins')}
  for(const [id,won,f,a] of [[g.a,w===0,pf,pa],[g.b,w===1,pa,pf]]){const s=LG.st[id];s.pf+=f;s.pa+=a;if(won){s.w++;s.s=s.s>0?s.s+1:1}else{s.l++;s.s=s.s<0?s.s-1:-1}}
  ST.lgs=ST.lgs||{};for(const h of hl){const m0=mo(h.k),cc=coachOf(h.team),mt=cc&&cc.t==='mot'?cc.s:0;setMo(h.k,(h.win?2:-2)+(h.win?mt*.4:mt*.3));if(m0>=25&&mo(h.k)<25)LG.log.unshift(F[h.k].name+' is unhappy and may refuse to re-sign');const s=hsOf(h.k);s.g++;if(h.win)s.w++;else s.l++;s.dmg+=h.d;s.ko+=h.ko;const c=ST.lgs[h.k]||(ST.lgs[h.k]={w:0,l:0,dmg:0,ko:0});if(h.win)c.w++;else c.l++;c.dmg+=h.d;c.ko+=h.ko}
  LG.log.unshift(nm(g.w)+' beat '+nm(g.w===g.a?g.b:g.a));LG.log=LG.log.slice(0,10);tick();save()}
@@ -2966,6 +2986,16 @@ function coachHtml(){const f=LG.fav,c=f?coachOf(f):null,can=canHire();
   +'<div style="font-size:12px;opacity:.75;padding:6px 2px;line-height:1.45">'+(can?'The hiring window is open (preseason or after the playoffs).':'Hiring is closed. Come back in the preseason or after the playoffs.')+' Every coach adds a little team strength. Tacticians add a lot, Motivators keep morale up, Developers raise hero ratings each season, and Negotiators cut contract costs.</div>'
   +SH('AVAILABLE COACHES')+(LG.cpool.map((x,i)=>card(x,'hire:'+i,hireCost(x)+(c&&!c.i?10*c.s:0),!can||ST.coins<hireCost(x)+(c&&!c.i?10*c.s:0))).join('')||'<div style="opacity:.6;padding:6px">No candidates right now.</div>'),'<div style="display:flex;gap:6px">'+B('back','Back',BG)+'</div>')}
 function rostersHtml(){const st=standings();return frame(head('ROSTERS','Tap a team to follow it'),st.map((s,i)=>'<div data-lg="fav:'+s.id+'" style="padding:8px;margin-bottom:6px;border:1px solid '+(LG.fav===s.id?GOLD:'#2a3144')+';border-radius:9px;background:'+(LG.fav===s.id?'rgba(245,197,66,.08)':'#0e1320')+'"><div style="display:flex;justify-content:space-between"><b>'+(LG.fav===s.id?'\u2605 ':'')+(i+1)+'. '+nm(s.id)+'</b><span style="opacity:.8;font-size:12px">'+s.w+'-'+s.l+' \u00B7 OVR '+tovr(s.id)+'</span></div><div style="font-size:12px;opacity:.85;margin-top:3px">'+ks(s.id).map(k=>F[k].name+' <span style="color:'+GOLD+'">'+Math.round(ovr(k))+'</span> <small>'+face(k)+(ctY(k)!=null?' '+ctY(k)+'y':'')+'</small>').join(' \u00B7 ')+'</div>'+(canDraft()?'<div style="font-size:11px;opacity:.75;margin-top:2px">'+(coachOf(s.id)?'Coach '+coachOf(s.id).n+' ('+(coachOf(s.id).i?'interim':CS[coachOf(s.id).t][0]+' '+stars(coachOf(s.id).s))+') \u00B7 ':'')+'Payroll $'+payroll(s.id)+'M'+(capOn()?' of $'+LG.cap+'M':'')+'</div><div style="font-size:11px;opacity:.65;margin-top:2px">Draft picks: '+(ownedPicks(s.id).map(p=>pkName(p)).join(', ')||'none')+'</div>':'')+'</div>').join(''),'<div style="display:flex;gap:6px">'+B('back','Back',BG)+'</div>')}
+function rivalriesHtml(){
+ const rows=Object.entries(LG.rv||{}).map(([id,r])=>({id,r})).sort((a,b)=>b.r.games-a.r.games);
+ const active=rows.filter(x=>x.r.games>=2),rev=Object.entries(LG.rev||{}).filter(([id,x])=>!x.done),stories=(LG.story||[]).slice(0,12);
+ const card=x=>{const r=x.r,l=rivalryLevel(r);return '<div style="padding:9px;margin:5px 0;border:1px solid '+(l==='LEGENDARY'?'#b46bff':l==='HEATED'?'#ff6a6a':'#3a4258')+';border-radius:9px;background:#10141c"><div style="display:flex;justify-content:space-between;gap:6px"><b>'+nm(r.a)+' vs '+nm(r.b)+'</b><b style="color:'+(l==='LEGENDARY'?'#b46bff':GOLD)+'">'+l+'</b></div><div style="font-size:12px;opacity:.8;margin-top:4px">'+r.games+' meetings · '+r.aw+'-'+r.bw+' wins · '+(r.streak||0)+' current streak</div><div style="font-size:11px;opacity:.65;margin-top:3px">Last result: '+(r.history[0]?nm(r.history[0].w)+' won in Season '+r.history[0].s:'No result')+'</div></div>'};
+ return frame(head('RIVALRIES','Head-to-head history · persists across seasons'),
+ (rev.length?SH('REVENGE OBJECTIVES')+rev.map(([id,x])=>'<div style="padding:8px;border:1px solid #ff6a6a;border-radius:8px;margin:4px 0;font-size:12px">REVENGE: '+nm(id)+' must beat '+nm(x.opp)+' in the next rematch</div>').join(''):'')
+ +SH('LEGENDARY & ACTIVE RIVALRIES')+(active.length?active.map(card).join(''):'<div style="font-size:12px;opacity:.65;padding:6px">No established rivalries yet. Repeated matchups will build them.</div>')
+ +SH('SEASON STORYLINES')+(stories.length?stories.map(x=>'<div style="font-size:12px;padding:5px;border-bottom:1px solid rgba(255,255,255,.07)"><span style="color:'+GOLD+'">S'+x.s+'</span> · '+x.t+'</div>').join(''):'<div style="font-size:12px;opacity:.65;padding:6px">Upsets and winning streaks will appear here.</div>'),
+ '<div style="display:flex;gap:6px">'+B('back','Back',BG)+'</div>')
+}
 function leadersHtml(){const all=Object.keys(LG.hs),top=(f,t)=>{const a=all.slice().sort((x,y)=>f(y)-f(x)).slice(0,5).filter(k=>f(k)>0);return SH(t)+(a.length?a.map((k,i)=>'<div style="display:flex;justify-content:space-between;font-size:13px;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.07)"><span>'+(i+1)+'. <b>'+F[k].name+'</b></span><span>'+Math.round(f(k))+'</span></div>').join(''):'<div style="opacity:.6;font-size:12px;padding:4px">No games yet.</div>')};
  const car=Object.entries(ST.lgc||{}).sort((a,b)=>b[1].t-a[1].t||b[1].m-a[1].m).slice(0,6);
  return frame(head('LEAGUE LEADERS','Season '+LG.season),top(k=>LG.hs[k].dmg/10,'DAMAGE (TENS)')+top(k=>LG.hs[k].ko,'KNOCKOUTS')+top(k=>LG.hs[k].w,'WINS')+top(k=>score(k),'MVP RACE')
@@ -2985,13 +3015,13 @@ function tradeHtml(){const f=LG.fav,D=LG.sched.length,open=dlOpen(),left=dlDay()
   +SH('2. TRADE PARTNER')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">'+others.map(i=>'<button data-lg="tt:'+i+'" style="padding:8px 4px;font-size:11.5px;border-radius:7px;border:1px solid '+(TRS.t===i?GOLD:'#3a4258')+';background:'+(TRS.t===i?'#3a3010':'#0a0d13')+';color:#fff">'+nm(i)+'<br><small style="opacity:.7">OVR '+tovr(i)+'</small></button>').join('')+'</div>'
   +(TRS.t?SH('3. THEIR HERO YOU WANT')+LG.teams[TRS.t].keys.map(k=>heroRow(k,{sel:TRS.o===k},'to:'+k)).join('')+(thP.length?'<div style="font-size:11px;opacity:.7;margin-top:4px">Ask for their picks too:</div>'+thP.map(s=>pkBtn(s,'tpk',TRS.tp.includes(s))).join(''):''):''),
   '<div style="display:flex;gap:6px">'+B('back','Back')+B('propose','PROPOSE TRADE',BG,!(TRS.m&&TRS.t&&TRS.o)||!open)+'</div>')}
-function mainHtml(){const D=LG.sched.length,d=curDay(),over=d>=D,st=standings(),np=NP(),ng=nextGame(),ph=LG.phase,bro=canDraft()?B('rosters','Rosters')+B('trade','Trades'+((LG.offers||[]).length?' ('+LG.offers.length+')':''))+B('coach','Coach')+B('leaders','Leaders'):B('rosters','Rosters')+B('leaders','Leaders');
+function mainHtml(){const D=LG.sched.length,d=curDay(),over=d>=D,st=standings(),np=NP(),ng=nextGame(),ph=LG.phase,bro=canDraft()?B('rosters','Rosters')+B('trade','Trades'+((LG.offers||[]).length?' ('+LG.offers.length+')':''))+B('coach','Coach')+B('leaders','Leaders')+B('rivals','Rivalries'):B('rosters','Rosters')+B('leaders','Leaders')+B('rivals','Rivalries');
  const hdr=head('LEAGUE \u00B7 SEASON '+LG.season,(ph==='done'?'SEASON COMPLETE':ph==='playoffs'?'PLAYOFFS IN PROGRESS':over?'REGULAR SEASON COMPLETE':'DAY '+(d+1)+' OF '+D)+' \u00B7 '+LG.n+' teams \u00B7 top '+np+' make playoffs');
  const g6='22px 1fr 50px 40px 36px 46px 34px';
  const tbl='<div style="display:grid;grid-template-columns:'+g6+';gap:2px;font-size:11px;opacity:.6;padding:2px 4px"><span>#</span><span>TEAM</span><span>W-L</span><span>PCT</span><span>STRK</span><span>DIFF</span><span>OVR</span></div>'
  +st.map((s,i)=>{const q=i<np,f=LG.fav===s.id,diff=Math.round((s.pf-s.pa)/10);return '<div data-lg="fav:'+s.id+'" style="display:grid;grid-template-columns:'+g6+';gap:2px;align-items:center;padding:5px 4px;font-size:12.5px;border-bottom:'+(i===np-1?'2px solid '+GOLD:'1px solid rgba(255,255,255,.07)')+';background:'+(f?'rgba(32,213,198,.15)':q?'rgba(245,197,66,.05)':'transparent')+'"><span style="opacity:.6">'+(i+1)+'</span><span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:'+(f?900:600)+'">'+(f?'\u2605 ':'')+nm(s.id)+'</span><span>'+s.w+'-'+s.l+'</span><span>'+(pct(s)*100).toFixed(0)+'%</span><span style="color:'+(s.s>0?'#7dff9a':'#ff6a6a')+'">'+(s.s?(s.s>0?'W':'L')+Math.abs(s.s):'-')+'</span><span style="color:'+(diff>=0?'#7dff9a':'#ff6a6a')+'">'+(diff>0?'+':'')+diff+'</span><span style="color:'+GOLD+'">'+tovr(s.id)+'</span></div>'}).join('');
  let today='';if(!over&&ph==='season')today=SH('TODAY\'S GAMES')+LG.sched[d].map(g=>'<div style="display:flex;justify-content:space-between;font-size:12.5px;padding:3px 4px;'+(g===ng?'background:rgba(245,197,66,.12);border-radius:5px':'')+'"><span>'+(g===ng?'\u25B6 ':'')+nm(g.a)+' vs '+nm(g.b)+'</span><span style="opacity:.8">'+(g.done?'<b>'+nm(g.w)+'</b>':'')+'</span></div>').join('');
- const dl=canDraft()&&ph==='season'&&!over?'<div style="margin:8px 0;padding:6px 8px;border:1px solid '+(dlOpen()?'#3a4258':'#6a2a2a')+';border-radius:8px;font-size:12px">'+(dlOpen()?'\u23F0 Trade deadline: day '+(dlDay()+1)+' ('+Math.max(0,dlDay()-d)+' days left)'+((LG.offers||[]).length?' \u00B7 <b style="color:'+GOLD+'">'+LG.offers.length+' offer(s) waiting</b>':''):'\u26D4 The trade deadline has passed.')+'</div>':'';
+ const rivalGame=ng&&rivalry(ng.a,ng.b),rivalTag=rivalGame&&rivalGame.games>=2?'<div style="padding:6px 8px;margin:6px 0;border:1px solid #ff6a6a;border-radius:8px;color:#ffb0b0;font-size:12px">RIVALRY MATCH · '+nm(ng.a)+' vs '+nm(ng.b)+'</div>':'',dl=canDraft()&&ph==='season'&&!over?'<div style="margin:8px 0;padding:6px 8px;border:1px solid '+(dlOpen()?'#3a4258':'#6a2a2a')+';border-radius:8px;font-size:12px">'+(dlOpen()?'\u23F0 Trade deadline: day '+(dlDay()+1)+' ('+Math.max(0,dlDay()-d)+' days left)'+((LG.offers||[]).length?' \u00B7 <b style="color:'+GOLD+'">'+LG.offers.length+' offer(s) waiting</b>':''):'\u26D4 The trade deadline has passed.')+'</div>':'';
  const me=LG.fav&&canDraft()?'<div style="margin:8px 0;padding:6px 8px;border:1px solid '+GOLD+';border-radius:8px;font-size:12px">\u2605 <b>'+nm(LG.fav)+'</b> \u00B7 Payroll $'+payroll(LG.fav)+'M'+(capOn()?' of $'+LG.cap+'M cap ($'+Math.max(0,LG.cap-payroll(LG.fav))+'M room)':'')+(coachOf(LG.fav)?' \u00B7 Coach '+coachOf(LG.fav).n+' ('+(coachOf(LG.fav).i?'interim':CS[coachOf(LG.fav).t][0]+' '+stars(coachOf(LG.fav).s))+')':'')+'</div>':'';
  const last=LG.log.length?SH('LATEST')+LG.log.slice(0,6).map(x=>'<div style="font-size:12px;padding:2px 4px;opacity:.85">'+x+'</div>').join(''):'';
  let summ='';if(ph==='done'){const best=st[0],aw=LG.aw||{};summ='<div style="margin:10px 0;padding:12px;border:2px solid '+GOLD+';border-radius:10px;text-align:center"><div style="font:900 12px sans-serif;letter-spacing:3px;color:'+GOLD+'">LEAGUE CHAMPION</div><div style="font:900 24px Georgia,serif;margin:4px 0">\uD83C\uDFC6 '+nm(LG.champ)+'</div><div style="font-size:12px;opacity:.8">'+ks(LG.champ).map(k=>F[k].name).join(' \u00B7 ')+'</div><div style="font-size:12px;margin-top:8px;opacity:.9;line-height:1.5">Best record: <b>'+nm(best.id)+'</b> ('+best.w+'-'+best.l+')'+(aw.mvp?'<br>Season MVP: <b>'+F[aw.mvp].name+'</b>':'')+(aw.fm?'<br>Finals MVP: <b>'+F[aw.fm].name+'</b>':'')+(aw.roy?'<br>Rookie of the Year: <b>'+F[aw.roy].name+'</b>':'')+'</div></div>'}
@@ -2999,9 +3029,9 @@ function mainHtml(){const D=LG.sched.length,d=curDay(),over=d>=D,st=standings(),
  else if(ph==='playoffs')btns='<div style="display:flex;gap:6px;margin-bottom:6px">'+bro+'</div><div style="display:flex;gap:6px">'+B('home','Home')+B('newleague','New League')+B('resumepo','RESUME PLAYOFFS',BG)+'</div>';
  else if(over)btns='<div style="display:flex;gap:6px;margin-bottom:6px">'+bro+'</div><div style="display:flex;gap:6px">'+B('home','Home')+B('newleague','New League')+B('startpo','START PLAYOFFS',BG)+'</div>';
  else btns='<div style="display:flex;gap:6px;margin-bottom:6px">'+B('watch','\u25B6 WATCH '+(LG.fav&&ng&&(ng.a===LG.fav||ng.b===LG.fav)?'MY GAME':'NEXT GAME'),BG)+B('simday','Sim Day')+B('simall','Sim Season')+'</div><div style="display:flex;gap:6px;margin-bottom:6px">'+bro+'</div><div style="display:flex;gap:6px">'+B('home','Home')+B('newleague','New League')+'</div>';
- return frame(hdr,summ+me+dl+tbl+today+last+'<div style="font-size:11px;opacity:.5;padding:8px 4px">Heroes in the league: '+rostered().size+' \u00B7 In reserve for drafts: '+reserve()+'. No hero is on two teams. Tap a team to follow it.</div>',btns)}
+ return frame(hdr,summ+me+rivalTag+dl+tbl+today+last+'<div style="font-size:11px;opacity:.5;padding:8px 4px">Heroes in the league: '+rostered().size+' \u00B7 In reserve for drafts: '+reserve()+'. No hero is on two teams. Tap a team to follow it.</div>',btns)}
 function showLeague(){hideHome();showB(false);$('setup').style.display='none';const e=el(),old=document.getElementById('lgs'),sc=old?old.scrollTop:0;if(LG&&LG.phase==='done'&&TN.league){TN={on:false};saveTN()}
- let h;if(!LG)h=setupHtml();else if(LG.phase==='draft'&&LG.dr)h=draftHtml();else if(LG.phase==='contracts')h=contractsHtml();else if(LG.phase==='release')h=releaseHtml();else if(LG.view==='rosters')h=rostersHtml();else if(LG.view==='leaders')h=leadersHtml();else if(LG.view==='trade')h=tradeHtml();else if(LG.view==='coach')h=coachHtml();else h=mainHtml();
+ let h;if(!LG)h=setupHtml();else if(LG.phase==='draft'&&LG.dr)h=draftHtml();else if(LG.phase==='contracts')h=contractsHtml();else if(LG.phase==='release')h=releaseHtml();else if(LG.view==='rosters')h=rostersHtml();else if(LG.view==='leaders')h=leadersHtml();else if(LG.view==='rivals')h=rivalriesHtml();else if(LG.view==='trade')h=tradeHtml();else if(LG.view==='coach')h=coachHtml();else h=mainHtml();
  e.innerHTML=h;e.style.display='flex';const n2=document.getElementById('lgs');if(n2&&old&&LG&&LG.phase!=='draft')n2.scrollTop=sc}
 function openLeague(){showLeague();if(LG&&LG.phase==='draft'&&LG.dr&&!DTM)runDraft()}
 function hideLeague(){stopDraft();const e=$('league');if(e)e.style.display='none'}
@@ -3036,7 +3066,7 @@ function onClick(e){const t=e.target.closest('[data-lg]');if(!t||t.disabled)retu
  else if(a==='newleague'){stopDraft();LG=null;ST.lg=null;save();if(TN.league){TN={on:false};saveTN()}}
  else if(a==='nextseason'){nextSeason();if(TN.league){TN={on:false};saveTN()}}
  else if(a.indexOf('hire:')===0){hireCoach(+a.slice(5))}
- else if(a==='rosters'||a==='leaders'||a==='trade'||a==='coach'){LG.view=a;TRS={m:null,t:null,o:null,mp:[],tp:[],msg:''}}
+ else if(a==='rosters'||a==='leaders'||a==='trade'||a==='coach'||a==='rivals'){LG.view=a;TRS={m:null,t:null,o:null,mp:[],tp:[],msg:''}}
  else if(a==='back'){LG.view='main'}
  else if(a.indexOf('dsort:')===0)DSORT=a.slice(6);
  else if(a.indexOf('pick:')===0){const D=LG.dr;if(D&&D.order[D.pick]===LG.fav&&D.pool.indexOf(a.slice(5))>=0&&canAfford(LG.fav,a.slice(5))){doPick(a.slice(5));try{SFX.chime()}catch(e){}save();showLeague();DTM=setTimeout(runDraft,DSPD?1500:150);return}}
