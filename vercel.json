@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/play-2-3-2-2.html"
+    }
+  ]
+}
