@@ -2681,15 +2681,15 @@ const _k=kitOf;kitOf=function(f){if(f.key==='joshua'&&f.fi>=1&&f.fi<=15){const i
 {
  const _fu=fireUlt;
  fireUlt=function(f){
-  if(f.key!=='joshua'||f.fi<9)return _fu(f);
+  if(f.key!=='joshua'||f.fi<9||f.fi>15)return _fu(f);
   const mode=f.fi,targets=enemies(f).slice();if(!targets.length)return;
-  const col=mode===9?'#20d5ff':'#e9c46a',name=mode===9?'REALITY DESYNC':'FINAL REVISION';
+  const info={9:['#20d5ff','REALITY DESYNC'],10:['#e9c46a','FINAL REVISION'],11:['#62e8ff','POLARITY STORM'],12:['#ff75d8','SPECTRUM OVERDRIVE'],13:['#b68cff','RECURSIVE ONSLAUGHT'],14:['#8796aa','ZERO-POINT DOMAIN'],15:['#ffcc66','INFINITE MASTERPIECE']}[mode],col=info[0],name=info[1];
   f.en=0;banner={text:name+'!',col,l:1,who:f.d.name};SFX.ult();ST.cnt.ult++;f.ucnt=(f.ucnt||0)+1;mark();hype=1;shake=Math.max(shake,8);
   if(!ST.noCut&&!tf&&time-lastCut>3){cut={f,name,col,t:0,dur:1.1};lastCut=time}
   speak(f,name);charge(f,.72,col,()=>{
    if(f.dead||over)return;
    if(mode===9){f.jWave={t:0,pulse:0,targets:enemies(f).slice()};pImplode(f,col,1.2);eRing(f,col,6,.8);eRays(f,'#ffffff',18,.8);pop(f.x,f.y-BR*2.8,'THREE-PHASE COLLAPSE',col,17)}
-   else{f.jRevision={t:1.35,targets:enemies(f).slice()};for(const e of f.jRevision.targets){e.jSeal={owner:f,t:1.35,revision:1};eBox(e,col,.35);rings.push({x:e.x,y:e.y,r:0,max:BR*2.8,c:col,l:1.1})}pPillar(f,'#ffffff',1.2);eRays(f,col,22,1);eRing(f,col,7,.8);flash=Math.max(flash,.55);pop(f.x,f.y-BR*2.8,'THE LAST REVISION',col,18)}
+    else if(mode===10){f.jRevision={t:1.35,targets:enemies(f).slice()};for(const e of f.jRevision.targets){e.jSeal={owner:f,t:1.35,revision:1};eBox(e,col,.35);rings.push({x:e.x,y:e.y,r:0,max:BR*2.8,c:col,l:1.1})}pPillar(f,'#ffffff',1.2);eRays(f,col,22,1);eRing(f,col,7,.8);flash=Math.max(flash,.55);pop(f.x,f.y-BR*2.8,'THE LAST REVISION',col,18)}else{f.jNewUlt={mode,t:1.05,pulse:0,x:f.x,y:f.y};pImplode(f,col,1.3);eRays(f,col,mode===15?26:18,.9);eRing(f,'#ffffff',7,.8);pRad(f,col,30,100,380);pop(f.x,f.y-BR*2.8,name,col,18)}
   });
  };
  const _hz=hzStep;
